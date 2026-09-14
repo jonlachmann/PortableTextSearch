@@ -31,11 +31,10 @@ public static partial class MigrationBuilderExtensions
 
         var definition = SqliteTextSearchMigrationDefinition.Create(table, columns, virtualTableName, contentRowIdColumn);
 
-        migrationBuilder.Sql(definition.CreateVirtualTableSql);
-        migrationBuilder.Sql(definition.SeedExistingRowsSql);
-        migrationBuilder.Sql(definition.InsertTriggerSql);
-        migrationBuilder.Sql(definition.UpdateTriggerSql);
-        migrationBuilder.Sql(definition.DeleteTriggerSql);
+        foreach (var statement in definition.CreateStatements)
+        {
+            migrationBuilder.Sql(statement);
+        }
 
         return migrationBuilder;
     }
@@ -63,10 +62,10 @@ public static partial class MigrationBuilderExtensions
 
         var definition = SqliteTextSearchMigrationDefinition.Create(table, columns, virtualTableName, contentRowIdColumn);
 
-        migrationBuilder.Sql($"DROP TRIGGER IF EXISTS {SqlIdentifier.Quote(definition.InsertTriggerName)};");
-        migrationBuilder.Sql($"DROP TRIGGER IF EXISTS {SqlIdentifier.Quote(definition.UpdateTriggerName)};");
-        migrationBuilder.Sql($"DROP TRIGGER IF EXISTS {SqlIdentifier.Quote(definition.DeleteTriggerName)};");
-        migrationBuilder.Sql($"DROP TABLE IF EXISTS {SqlIdentifier.Quote(definition.VirtualTableName)};");
+        foreach (var statement in definition.DropStatements)
+        {
+            migrationBuilder.Sql(statement);
+        }
 
         return migrationBuilder;
     }

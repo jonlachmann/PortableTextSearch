@@ -79,14 +79,18 @@ public sealed class MigrationHelperTests
 
         var sql = GetSqlOperations(migrationBuilder).Select(x => x.Sql).ToArray();
 
-        sql.Should().HaveCount(5);
-        sql[0].Should().Contain("CREATE VIRTUAL TABLE \"MessageRecipients_TextSearch\" USING fts5");
-        sql[0].Should().Contain("\"__pts_entity_key\" UNINDEXED");
-        sql[1].Should().Contain("INSERT INTO \"MessageRecipients_TextSearch\"");
-        sql[1].Should().Contain("\"__pts_entity_key\"");
-        sql[2].Should().Contain("CREATE TRIGGER \"trg_MessageRecipients_MessageRecipients_TextSearch_ai\"");
-        sql[3].Should().Contain("CREATE TRIGGER \"trg_MessageRecipients_MessageRecipients_TextSearch_au\"");
-        sql[4].Should().Contain("CREATE TRIGGER \"trg_MessageRecipients_MessageRecipients_TextSearch_ad\"");
+        // Creation is idempotent: the four drops let it run against a half-existing index,
+        // such as one left behind by an EF table rebuild.
+        sql.Should().HaveCount(9);
+        sql[0].Should().Be("DROP TRIGGER IF EXISTS \"trg_MessageRecipients_MessageRecipients_TextSearch_ai\";");
+        sql[3].Should().Be("DROP TABLE IF EXISTS \"MessageRecipients_TextSearch\";");
+        sql[4].Should().Contain("CREATE VIRTUAL TABLE \"MessageRecipients_TextSearch\" USING fts5");
+        sql[4].Should().Contain("\"__pts_entity_key\" UNINDEXED");
+        sql[5].Should().Contain("INSERT INTO \"MessageRecipients_TextSearch\"");
+        sql[5].Should().Contain("\"__pts_entity_key\"");
+        sql[6].Should().Contain("CREATE TRIGGER \"trg_MessageRecipients_MessageRecipients_TextSearch_ai\"");
+        sql[7].Should().Contain("CREATE TRIGGER \"trg_MessageRecipients_MessageRecipients_TextSearch_au\"");
+        sql[8].Should().Contain("CREATE TRIGGER \"trg_MessageRecipients_MessageRecipients_TextSearch_ad\"");
     }
 
     [Fact]

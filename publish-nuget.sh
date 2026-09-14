@@ -13,17 +13,20 @@ if [[ -z "${NUGET_API_KEY:-}" ]]; then
   exit 1
 fi
 
-packages=(
-  "PortableTextSearch.EntityFrameworkCore.8.0.0-alpha.10.nupkg"
-  "PortableTextSearch.EntityFrameworkCore.9.0.9-alpha.10.nupkg"
-  "PortableTextSearch.EntityFrameworkCore.10.0.0-alpha.10.nupkg"
-)
+# Versions come from the csproj files so this script needs no edit per release.
+version_of() {
+  sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' "$ROOT_DIR/$1" | head -1
+}
 
-symbols=(
-  "PortableTextSearch.EntityFrameworkCore.8.0.0-alpha.10.snupkg"
-  "PortableTextSearch.EntityFrameworkCore.9.0.9-alpha.10.snupkg"
-  "PortableTextSearch.EntityFrameworkCore.10.0.0-alpha.10.snupkg"
-)
+packages=()
+symbols=()
+for project in "PortableTextSearch/PortableTextSearch.csproj" \
+               "PortableTextSearch.EF9/PortableTextSearch.EF9.csproj" \
+               "PortableTextSearch.EF10/PortableTextSearch.EF10.csproj"; do
+  version="$(version_of "$project")"
+  packages+=("PortableTextSearch.EntityFrameworkCore.$version.nupkg")
+  symbols+=("PortableTextSearch.EntityFrameworkCore.$version.snupkg")
+done
 
 for package in "${packages[@]}"; do
   path="$PACKAGE_DIR/$package"

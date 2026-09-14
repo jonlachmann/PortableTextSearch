@@ -22,6 +22,25 @@ internal sealed class SqliteTextSearchMigrationDefinition
         InsertTriggerSql = BuildInsertTriggerSql();
         UpdateTriggerSql = BuildUpdateTriggerSql();
         DeleteTriggerSql = BuildDeleteTriggerSql();
+        DropStatements =
+        [
+            $"DROP TRIGGER IF EXISTS {SqlIdentifier.Quote(InsertTriggerName)};",
+            $"DROP TRIGGER IF EXISTS {SqlIdentifier.Quote(UpdateTriggerName)};",
+            $"DROP TRIGGER IF EXISTS {SqlIdentifier.Quote(DeleteTriggerName)};",
+            $"DROP TABLE IF EXISTS {SqlIdentifier.Quote(VirtualTableName)};"
+        ];
+        // The FTS table and its triggers are separate SQLite objects with independent lifetimes:
+        // an EF table rebuild drops the triggers but leaves the FTS table behind. Always dropping
+        // first makes creation idempotent, and the seed statement rebuilds the contents from scratch.
+        CreateStatements =
+        [
+            .. DropStatements,
+            CreateVirtualTableSql,
+            SeedExistingRowsSql,
+            InsertTriggerSql,
+            UpdateTriggerSql,
+            DeleteTriggerSql
+        ];
     }
 
     public string Table { get; }
@@ -47,6 +66,12 @@ internal sealed class SqliteTextSearchMigrationDefinition
     public string UpdateTriggerSql { get; }
 
     public string DeleteTriggerSql { get; }
+
+    /// <summary>Statements that remove the FTS table and its triggers, safe to run when absent.</summary>
+    public IReadOnlyList<string> DropStatements { get; }
+
+    /// <summary>Statements that (re)create the FTS table, backfill it and install the triggers.</summary>
+    public IReadOnlyList<string> CreateStatements { get; }
 
     public static SqliteTextSearchMigrationDefinition Create(
         string table,

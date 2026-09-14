@@ -260,6 +260,31 @@ The helper creates:
 - a seed statement for existing rows
 - insert, update, and delete synchronization triggers
 
+The helper is idempotent: it drops any existing FTS table and triggers for the base table first, so it can be re-run against a partially existing index.
+
+### Table rebuilds
+
+SQLite implements most schema changes (altering a foreign key, changing a column type or nullability, dropping a column) as a table rebuild, which drops the base table and with it the FTS synchronization triggers. PortableTextSearch detects the rebuild during SQL generation and reinstalls the FTS table, its contents and its triggers automatically, so no action is needed in scaffolded migrations.
+
+Databases migrated with version `10.0.0-alpha.10` or earlier may already have lost their triggers: search then returns only rows written before the rebuild. To repair one, add a migration that re-runs the helper:
+
+```csharp
+protected override void Up(MigrationBuilder migrationBuilder)
+    => migrationBuilder.CreateSqliteTextSearchIndex(
+        table: "MessageRecipients",
+        columns: ["Email", "Name"],
+        contentRowIdColumn: "Id");
+```
+
+To find affected tables, every row of this query must report 3:
+
+```sql
+SELECT tbl_name, (SELECT COUNT(*) FROM sqlite_master t
+                  WHERE t.type = 'trigger' AND t.tbl_name = f.base) AS triggers
+FROM (SELECT replace(name, '_TextSearch', '') AS base FROM sqlite_master
+      WHERE type = 'table' AND name LIKE '%\_TextSearch' ESCAPE '\') f;
+```
+
 Current SQLite caveats:
 
 - query translation assumes the default virtual table naming convention used by `CreateSqliteTextSearchIndex(...)`

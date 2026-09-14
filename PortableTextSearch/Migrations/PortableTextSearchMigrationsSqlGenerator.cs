@@ -18,6 +18,8 @@ internal sealed class PortableTextSearchMigrationsSqlGenerator(
     IRelationalAnnotationProvider relationalAnnotationProvider)
     : SqliteMigrationsSqlGenerator(dependencies, relationalAnnotationProvider)
 {
+    private const string RebuildTablePrefix = "ef_temp_";
+
     protected override void Generate(
         MigrationOperation operation,
         IModel? model,
@@ -30,6 +32,14 @@ internal sealed class PortableTextSearchMigrationsSqlGenerator(
                 break;
             case DropSqliteTextSearchIndexOperation drop:
                 GenerateDropSqliteTextSearchIndex(drop, builder);
+                break;
+            // SQLite cannot alter most of a table in place, so EF implements such changes as a rebuild that ends
+            // with this rename. The rebuild drops the original table, and with it the FTS synchronization triggers,
+            // which are invisible to EF's model. Reinstall them here or the index silently stops being updated.
+            case RenameTableOperation rename when rename.Name.StartsWith(RebuildTablePrefix, StringComparison.Ordinal)
+                                                  && !string.IsNullOrEmpty(rename.NewName):
+                base.Generate(operation, model, builder);
+                GenerateRebuildTextSearchIndex(rename.NewName!, rename.NewSchema, model, builder);
                 break;
             default:
                 base.Generate(operation, model, builder);
@@ -47,16 +57,7 @@ internal sealed class PortableTextSearchMigrationsSqlGenerator(
             operation.VirtualTableName,
             operation.ContentKeyColumn);
 
-        builder.AppendLine(definition.CreateVirtualTableSql);
-        builder.EndCommand();
-        builder.AppendLine(definition.SeedExistingRowsSql);
-        builder.EndCommand();
-        builder.AppendLine(definition.InsertTriggerSql);
-        builder.EndCommand();
-        builder.AppendLine(definition.UpdateTriggerSql);
-        builder.EndCommand();
-        builder.AppendLine(definition.DeleteTriggerSql);
-        builder.EndCommand();
+        AppendCommands(definition.CreateStatements, builder);
     }
 
     private static void GenerateDropSqliteTextSearchIndex(
@@ -69,14 +70,38 @@ internal sealed class PortableTextSearchMigrationsSqlGenerator(
             operation.VirtualTableName,
             operation.ContentKeyColumn);
 
-        builder.AppendLine($"DROP TRIGGER IF EXISTS {SqlIdentifier.Quote(definition.InsertTriggerName)};");
-        builder.EndCommand();
-        builder.AppendLine($"DROP TRIGGER IF EXISTS {SqlIdentifier.Quote(definition.UpdateTriggerName)};");
-        builder.EndCommand();
-        builder.AppendLine($"DROP TRIGGER IF EXISTS {SqlIdentifier.Quote(definition.DeleteTriggerName)};");
-        builder.EndCommand();
-        builder.AppendLine($"DROP TABLE IF EXISTS {SqlIdentifier.Quote(definition.VirtualTableName)};");
-        builder.EndCommand();
+        AppendCommands(definition.DropStatements, builder);
+    }
+
+    private static void GenerateRebuildTextSearchIndex(
+        string table,
+        string? schema,
+        IModel? model,
+        MigrationCommandListBuilder builder)
+    {
+        var configurations = TextSearchConfigurationResolver.Resolve(model, ProviderNames.Sqlite);
+        if (!configurations.TryGetValue(new TextSearchTableKey(table, schema), out var configuration)
+            || configuration.KeyColumnName is null)
+        {
+            return;
+        }
+
+        var definition = SqliteTextSearchMigrationDefinition.Create(
+            configuration.Table,
+            configuration.SearchColumns,
+            virtualTableName: null,
+            configuration.KeyColumnName);
+
+        AppendCommands(definition.CreateStatements, builder);
+    }
+
+    private static void AppendCommands(IReadOnlyList<string> statements, MigrationCommandListBuilder builder)
+    {
+        foreach (var statement in statements)
+        {
+            builder.AppendLine(statement);
+            builder.EndCommand();
+        }
     }
 }
 

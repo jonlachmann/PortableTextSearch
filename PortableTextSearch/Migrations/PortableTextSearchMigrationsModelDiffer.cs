@@ -7,7 +7,6 @@ using Microsoft.EntityFrameworkCore.Migrations.Internal;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.EntityFrameworkCore.Update.Internal;
-using PortableTextSearch.Configuration;
 using PortableTextSearch.Internal;
 using PortableTextSearch.Migrations.Operations;
 
@@ -62,7 +61,7 @@ internal sealed class PortableTextSearchMigrationsModelDiffer(
         var targetConfigurations = GetConfigurations(target);
         var droppedKeys = sourceConfigurations.Keys
             .Where(key => !targetConfigurations.TryGetValue(key, out var targetConfiguration)
-                          || !ConfigurationEquals(sourceConfigurations[key], targetConfiguration))
+                          || !sourceConfigurations[key].Matches(targetConfiguration))
             .ToArray();
 
         return droppedKeys
@@ -76,7 +75,7 @@ internal sealed class PortableTextSearchMigrationsModelDiffer(
         var targetConfigurations = GetConfigurations(target);
         var addedKeys = targetConfigurations.Keys
             .Where(key => !sourceConfigurations.TryGetValue(key, out var sourceConfiguration)
-                          || !ConfigurationEquals(sourceConfiguration, targetConfigurations[key]))
+                          || !sourceConfiguration.Matches(targetConfigurations[key]))
             .ToArray();
 
         var operations = new List<MigrationOperation>();
@@ -95,61 +94,7 @@ internal sealed class PortableTextSearchMigrationsModelDiffer(
     }
 
     private Dictionary<TextSearchTableKey, TextSearchTableConfiguration> GetConfigurations(IRelationalModel? relationalModel)
-    {
-        var configurations = new Dictionary<TextSearchTableKey, TextSearchTableConfiguration>();
-        if (relationalModel is null)
-        {
-            return configurations;
-        }
-
-        foreach (var entityType in relationalModel.Model.GetEntityTypes())
-        {
-            var tableName = entityType.GetTableName();
-            if (string.IsNullOrWhiteSpace(tableName))
-            {
-                continue;
-            }
-
-            var schema = entityType.GetSchema();
-            if (_databaseProvider.Name == ProviderNames.Sqlite && !string.IsNullOrEmpty(schema))
-            {
-                continue;
-            }
-
-            var storeObject = StoreObjectIdentifier.Table(tableName, schema);
-            var searchColumns = entityType.GetTextSearchProperties()
-                .Select(propertyName => entityType.FindProperty(propertyName))
-                .Where(property => property is not null)
-                .Select(property => property!.GetColumnName(storeObject))
-                .Where(columnName => !string.IsNullOrWhiteSpace(columnName))
-                .Select(columnName => columnName!)
-                .Distinct(StringComparer.Ordinal)
-                .OrderBy(columnName => columnName, StringComparer.Ordinal)
-                .ToArray();
-
-            if (searchColumns.Length == 0)
-            {
-                continue;
-            }
-
-            var keyColumnName = GetKeyColumnName(entityType, storeObject);
-
-            var key = new TextSearchTableKey(tableName, schema);
-            if (configurations.TryGetValue(key, out var existing))
-            {
-                configurations[key] = existing.Merge(searchColumns);
-                continue;
-            }
-
-            configurations[key] = new TextSearchTableConfiguration(
-                tableName,
-                schema,
-                searchColumns,
-                keyColumnName);
-        }
-
-        return configurations;
-    }
+        => TextSearchConfigurationResolver.Resolve(relationalModel?.Model, _databaseProvider.Name);
 
     private IReadOnlyList<MigrationOperation> CreateCreateOperations(TextSearchTableConfiguration configuration)
         => _databaseProvider.Name switch
@@ -193,56 +138,6 @@ internal sealed class PortableTextSearchMigrationsModelDiffer(
             _ => []
         };
 
-    private static bool ConfigurationEquals(
-        TextSearchTableConfiguration left,
-        TextSearchTableConfiguration right)
-        => string.Equals(left.Table, right.Table, StringComparison.Ordinal)
-           && string.Equals(left.Schema, right.Schema, StringComparison.Ordinal)
-           && string.Equals(left.KeyColumnName, right.KeyColumnName, StringComparison.Ordinal)
-           && left.SearchColumns.SequenceEqual(right.SearchColumns, StringComparer.Ordinal);
-
-    private string? GetKeyColumnName(IEntityType entityType, StoreObjectIdentifier storeObject)
-    {
-        if (_databaseProvider.Name == ProviderNames.Npgsql)
-        {
-            return null;
-        }
-
-        var primaryKey = entityType.FindPrimaryKey();
-        if (primaryKey?.Properties.Count != 1)
-        {
-            throw new InvalidOperationException(
-                $"SQLite text search on entity '{entityType.DisplayName()}' requires a single-column primary key.");
-        }
-
-        var keyColumnName = primaryKey.Properties[0].GetColumnName(storeObject);
-        if (string.IsNullOrWhiteSpace(keyColumnName))
-        {
-            throw new InvalidOperationException(
-                $"SQLite text search on entity '{entityType.DisplayName()}' requires a mapped primary key column.");
-        }
-
-        return keyColumnName;
-    }
-
-    private readonly record struct TextSearchTableKey(string Table, string? Schema);
-
-    private sealed record TextSearchTableConfiguration(
-        string Table,
-        string? Schema,
-        IReadOnlyList<string> SearchColumns,
-        string? KeyColumnName)
-    {
-        public TextSearchTableConfiguration Merge(IReadOnlyList<string> additionalColumns)
-            => this with
-            {
-                SearchColumns = SearchColumns
-                    .Concat(additionalColumns)
-                    .Distinct(StringComparer.Ordinal)
-                    .OrderBy(columnName => columnName, StringComparer.Ordinal)
-                    .ToArray()
-            };
-    }
 }
 
 #pragma warning restore EF1001
