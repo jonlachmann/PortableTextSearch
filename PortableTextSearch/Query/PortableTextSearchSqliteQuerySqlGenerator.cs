@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
+using Microsoft.EntityFrameworkCore.Sqlite.Query.Internal;
 
 namespace PortableTextSearch.Query;
 
@@ -10,35 +11,11 @@ internal sealed class PortableTextSearchSqliteQuerySqlGeneratorFactory(
     public QuerySqlGenerator Create() => new PortableTextSearchSqliteQuerySqlGenerator(dependencies);
 }
 
+// Built on SQLite's own generator, which handles what the base one leaves to providers: JSON columns, LIMIT/OFFSET
+#pragma warning disable EF1001
 internal sealed class PortableTextSearchSqliteQuerySqlGenerator(
-    QuerySqlGeneratorDependencies dependencies) : QuerySqlGenerator(dependencies)
+    QuerySqlGeneratorDependencies dependencies) : SqliteQuerySqlGenerator(dependencies)
 {
-    protected override void GenerateLimitOffset(SelectExpression selectExpression)
-    {
-        if (selectExpression.Limit is null && selectExpression.Offset is null)
-        {
-            return;
-        }
-
-        Sql.AppendLine()
-            .Append("LIMIT ");
-
-        if (selectExpression.Limit is not null)
-        {
-            Visit(selectExpression.Limit);
-        }
-        else
-        {
-            Sql.Append("-1");
-        }
-
-        if (selectExpression.Offset is not null)
-        {
-            Sql.Append(" OFFSET ");
-            Visit(selectExpression.Offset);
-        }
-    }
-
     protected override Expression VisitExtension(Expression extensionExpression)
     {
         if (extensionExpression is not SqliteMatchExpression matchExpression)
@@ -52,3 +29,4 @@ internal sealed class PortableTextSearchSqliteQuerySqlGenerator(
         return matchExpression;
     }
 }
+#pragma warning restore EF1001
