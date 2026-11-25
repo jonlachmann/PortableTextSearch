@@ -192,7 +192,7 @@ internal static class SqliteTextContainsTranslator
         // the wrong entity when multiple entities share the same column name
         // (e.g. both ContactAddress and LocalMessageRecipient have an "Email" column).
 #if PORTABLETEXTSEARCH_EF8
-        var sourceTableName = (fieldColumn.Table as TableExpression)?.Name;
+        var sourceTableName = SourceTable(fieldColumn)?.Name;
 #elif PORTABLETEXTSEARCH_EF10
         var sourceTableName = fieldColumn.Column?.Table?.Name;
 #else
@@ -306,6 +306,15 @@ internal static class SqliteTextContainsTranslator
         IProperty KeyProperty,
         string KeyColumnName);
 
+#if PORTABLETEXTSEARCH_EF8
+    /// <summary>
+    /// The table a column reads. A joined table comes wrapped in its join: a type that shares its table with another
+    /// (table splitting) is read through a join of the table to itself.
+    /// </summary>
+    private static TableExpression? SourceTable(ColumnExpression column)
+        => (column.Table is JoinExpressionBase join ? join.Table : column.Table) as TableExpression;
+
+#endif
     private static string GetFtsAlias(SqliteFtsSearchInfo searchInfo, ColumnExpression fieldColumn)
     {
         var index = searchInfo.SearchColumnNames
@@ -322,7 +331,7 @@ internal static class SqliteTextContainsTranslator
         RelationalTypeMapping keyTypeMapping)
     {
 #if PORTABLETEXTSEARCH_EF8
-        if (fieldColumn.Table is not TableExpression tableExpression)
+        if (SourceTable(fieldColumn) is not { } tableExpression)
         {
             throw new InvalidOperationException(
                 "SQLite text search requires a direct mapped string column access configured with HasTextSearch(...).");

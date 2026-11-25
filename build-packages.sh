@@ -6,8 +6,6 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ARTIFACT_DIR="$ROOT_DIR/artifacts/packages"
 
 projects=(
-  "PortableTextSearch/PortableTextSearch.csproj"
-  "PortableTextSearch.EF9/PortableTextSearch.EF9.csproj"
   "PortableTextSearch.EF10/PortableTextSearch.EF10.csproj"
 )
 

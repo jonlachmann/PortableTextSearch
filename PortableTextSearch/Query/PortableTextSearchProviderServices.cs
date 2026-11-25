@@ -7,12 +7,14 @@ namespace PortableTextSearch.Query;
 internal sealed class PortableTextSearchQuerySqlGeneratorFactory : IQuerySqlGeneratorFactory
 {
     private readonly IQuerySqlGeneratorFactory _innerFactory;
+    private readonly QuerySqlGeneratorDependencies _dependencies;
 
     public PortableTextSearchQuerySqlGeneratorFactory(
         IServiceProvider serviceProvider,
         IDatabaseProvider databaseProvider,
         QuerySqlGeneratorDependencies dependencies)
     {
+        _dependencies = dependencies;
         _innerFactory = databaseProvider.Name switch
         {
             Internal.ProviderNames.Sqlite => new PortableTextSearchSqliteQuerySqlGeneratorFactory(dependencies),
@@ -24,7 +26,7 @@ internal sealed class PortableTextSearchQuerySqlGeneratorFactory : IQuerySqlGene
         };
     }
 
-    public QuerySqlGenerator Create() => _innerFactory.Create();
+    public QuerySqlGenerator Create() => new TableSplittingFoldingQuerySqlGenerator(_dependencies, _innerFactory.Create());
 
     internal static T CreateWithServices<T>(
         IServiceProvider serviceProvider,

@@ -20,9 +20,7 @@ version_of() {
 
 packages=()
 symbols=()
-for project in "PortableTextSearch/PortableTextSearch.csproj" \
-               "PortableTextSearch.EF9/PortableTextSearch.EF9.csproj" \
-               "PortableTextSearch.EF10/PortableTextSearch.EF10.csproj"; do
+for project in "PortableTextSearch.EF10/PortableTextSearch.EF10.csproj"; do
   version="$(version_of "$project")"
   packages+=("PortableTextSearch.EntityFrameworkCore.$version.nupkg")
   symbols+=("PortableTextSearch.EntityFrameworkCore.$version.snupkg")

@@ -100,6 +100,24 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
 
 The configuration is stored as EF Core model metadata. The expression must be a simple mapped string property access such as `x => x.Email`.
 
+Types that share a table (table splitting) can each mark their own columns, such as a message's body kept on a type of
+its own so that lists read without it. The table is indexed once with the columns of all of them, and
+`TextContainsAny` can search across them:
+
+```csharp
+modelBuilder.Entity<Message>().HasTextSearch(x => x.Subject);
+modelBuilder.Entity<MessageBody>().ToTable("Messages").HasTextSearch(x => x.Text);
+
+context.Messages.Where(m => EF.Functions.TextContainsAny(term, m.Body.Text, m.Subject));
+```
+
+EF reads such a type through a LEFT JOIN of the table to itself on its primary key. PortableTextSearch removes such a
+join from every query of a context that uses it and reads the columns from the row itself: each row matches only
+itself, so the rows are the same. A search across the types is then one filter on one row, which PostgreSQL reads by
+its trigram indexes (across the join it reads every row). Only a LEFT JOIN of a plain table to itself on exactly its
+primary key is removed, whether EF or the query wrote it; an INNER JOIN, which can drop rows, and the target of an
+`ExecuteUpdate` or `ExecuteDelete` are left as they are.
+
 When `HasTextSearch(...)` is added or removed, EF Core migrations now pick that up automatically. PortableTextSearch contributes provider-specific SQL operations during model diffing so a newly scaffolded migration is not empty.
 
 ## Querying
