@@ -72,6 +72,20 @@ public sealed class PostgreSqlWorkflowIntegrationTests
                 .ToListAsync();
 
             nameMatches.Select(x => x.Id).Should().Equal(1, 2);
+
+            // As a caller's search passes them: parameters, each searched as given
+            string phrase = "alice johnson", otherWay = "johnson alice", first = "cooper", second = "johnson", wildcard = "%", empty = "";
+            (await queryContext.Recipients.Where(x => EF.Functions.TextContains(x.Name, phrase)).Select(x => x.Id).ToListAsync())
+                .Should().Equal(1);
+            (await queryContext.Recipients.Where(x => EF.Functions.TextContains(x.Name, otherWay)).ToListAsync())
+                .Should().BeEmpty();
+            (await queryContext.Recipients.Where(x => EF.Functions.TextContains(x.Name, first) || EF.Functions.TextContains(x.Name, second))
+                .OrderBy(x => x.Id).Select(x => x.Id).ToListAsync())
+                .Should().Equal(1, 2);
+            (await queryContext.Recipients.Where(x => EF.Functions.TextContains(x.Name, wildcard)).ToListAsync())
+                .Should().BeEmpty();
+            (await queryContext.Recipients.Where(x => EF.Functions.TextContains(x.Name, empty)).ToListAsync())
+                .Should().BeEmpty();
         }
 
         await using (var updateContext = new PostgreSqlWorkflowContext(options))

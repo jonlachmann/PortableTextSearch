@@ -41,6 +41,35 @@ public sealed class SqliteQueryTranslationTests
     }
 
     [Fact]
+    public void Two_searches_of_one_column_for_different_values_both_stay()
+    {
+        using var context = CreateContext();
+
+        var sql = context.MessageRecipients
+            .Where(x => EF.Functions.TextContains(x.Email, "alice") || EF.Functions.TextContains(x.Email, "bob"))
+            .ToQueryString();
+
+        sql.Should().Contain("\"Email\" MATCH '\"alice\"'");
+        sql.Should().Contain("\"Email\" MATCH '\"bob\"'");
+    }
+
+    [Fact]
+    public void Two_searches_of_the_same_columns_for_different_parameters_both_stay()
+    {
+        using var context = CreateContext();
+        var first = "alice";
+        var second = "bob";
+
+        var sql = context.MessageRecipients
+            .Where(x => EF.Functions.TextContainsAny(first, x.Email, x.Name) || EF.Functions.TextContainsAny(second, x.Email, x.Name))
+            .ToQueryString();
+
+        sql.Should().Contain("\"Email\" MATCH '\"alice\"'");
+        sql.Should().Contain("\"Email\" MATCH '\"bob\"'");
+        sql.Should().Contain("\"Name\" MATCH '\"bob\"'");
+    }
+
+    [Fact]
     public void TextContainsAny_translates_to_an_or_of_fts_searches()
     {
         using var context = CreateContext();
@@ -116,39 +145,20 @@ public sealed class SqliteQueryTranslationTests
     }
 
     [Fact]
-    public void TextContains_defaults_to_any_terms_with_whitespace_only_splitting()
+    public void TextContains_searches_the_value_as_given()
     {
         using var context = CreateContext();
+        var parameter = "draft query-1774300743237-8a756b7e";
 
-        var sql = context.MessageRecipients
+        var constantSql = context.MessageRecipients
             .Where(x => EF.Functions.TextContains(x.Email, "draft query-1774300743237-8a756b7e"))
             .ToQueryString();
-
-        sql.Should().Contain("\"Email\" MATCH '\"draft\" OR \"query-1774300743237-8a756b7e\"'");
-    }
-
-    [Fact]
-    public void TextContains_supports_all_terms_mode()
-    {
-        using var context = CreateContext();
-
-        var sql = context.MessageRecipients
-            .Where(x => EF.Functions.TextContains(x.Email, "draft query-1774300743237-8a756b7e", TextSearchMode.AllTerms))
+        var parameterSql = context.MessageRecipients
+            .Where(x => EF.Functions.TextContains(x.Email, parameter))
             .ToQueryString();
 
-        sql.Should().Contain("\"Email\" MATCH '\"draft\" AND \"query-1774300743237-8a756b7e\"'");
-    }
-
-    [Fact]
-    public void TextContains_supports_phrase_mode()
-    {
-        using var context = CreateContext();
-
-        var sql = context.MessageRecipients
-            .Where(x => EF.Functions.TextContains(x.Email, "draft query-1774300743237-8a756b7e", TextSearchMode.Phrase))
-            .ToQueryString();
-
-        sql.Should().Contain("\"Email\" MATCH '\"draft query-1774300743237-8a756b7e\"'");
+        constantSql.Should().Contain("\"Email\" MATCH '\"draft query-1774300743237-8a756b7e\"'");
+        parameterSql.Should().Contain("\"Email\" MATCH '\"draft query-1774300743237-8a756b7e\"'");
     }
 
     [Fact]
@@ -157,7 +167,7 @@ public sealed class SqliteQueryTranslationTests
         using var context = CreateContext();
 
         var sql = context.MessageRecipients
-            .Where(x => EF.Functions.TextContains(x.Email, "say \"hello\"", TextSearchMode.Phrase))
+            .Where(x => EF.Functions.TextContains(x.Email, "say \"hello\""))
             .ToQueryString();
 
         sql.Should().Contain("\"Email\" MATCH '\"say \"\"hello\"\"\"'");
@@ -172,16 +182,16 @@ public sealed class SqliteQueryTranslationTests
             .Where(x => EF.Functions.TextContains(x.Email, "alpha, beta"))
             .ToQueryString();
 
-        sql.Should().Contain("\"Email\" MATCH '\"alpha,\" OR \"beta\"'");
+        sql.Should().Contain("\"Email\" MATCH '\"alpha, beta\"'");
     }
 
     [Fact]
-    public void TextContains_whitespace_only_input_short_circuits_without_match()
+    public void TextContains_empty_input_short_circuits_without_match()
     {
         using var context = CreateContext();
 
         var sql = context.MessageRecipients
-            .Where(x => EF.Functions.TextContains(x.Email, "   "))
+            .Where(x => EF.Functions.TextContains(x.Email, ""))
             .ToQueryString();
 
         sql.Should().NotContain(" MATCH ");

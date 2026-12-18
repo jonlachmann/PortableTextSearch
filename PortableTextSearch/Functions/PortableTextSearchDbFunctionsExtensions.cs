@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
-using PortableTextSearch;
 
 namespace PortableTextSearch.Functions;
 
 /// <summary>
-/// Exposes provider-translated text search helpers for use inside LINQ queries.
+/// Exposes provider-translated text search helpers for use inside LINQ queries. Each looks for one piece of text, as given;
+/// a search for several words, all of them or any of them, is several calls joined with <c>&amp;&amp;</c> or <c>||</c>.
 /// </summary>
 public static class PortableTextSearchDbFunctionsExtensions
 {
@@ -15,11 +15,13 @@ public static class PortableTextSearchDbFunctionsExtensions
         => throw new InvalidOperationException(ServerTranslationOnlyMessage);
 
     /// <summary>
-    /// Tests whether a mapped text column contains the provided search value.
+    /// Tests whether a mapped text column contains the value as given, anywhere in it and ignoring case. The value is one
+    /// piece of text, neither trimmed nor split into words: "john smith" is found only where those words stand together.
+    /// Combine calls with <c>&amp;&amp;</c> and <c>||</c> to look for several. An empty or null value matches nothing.
     /// </summary>
     /// <param name="_">The EF Core <see cref="DbFunctions" /> marker.</param>
     /// <param name="field">The mapped text field being searched.</param>
-    /// <param name="value">The search text.</param>
+    /// <param name="value">The text to find, as given.</param>
     /// <returns>A boolean expression that EF Core translates server-side.</returns>
     /// <exception cref="InvalidOperationException">Thrown when evaluated outside EF Core query translation.</exception>
     /// <remarks>
@@ -32,30 +34,10 @@ public static class PortableTextSearchDbFunctionsExtensions
         => ThrowNotTranslatable();
 
     /// <summary>
-    /// Tests whether a mapped text column contains the provided search value using the specified parsing mode.
-    /// </summary>
-    /// <param name="_">The EF Core <see cref="DbFunctions" /> marker.</param>
-    /// <param name="field">The mapped text field being searched.</param>
-    /// <param name="value">The search text.</param>
-    /// <param name="mode">The portable parsing mode used for the search text.</param>
-    /// <returns>A boolean expression that EF Core translates server-side.</returns>
-    /// <exception cref="InvalidOperationException">Thrown when evaluated outside EF Core query translation.</exception>
-    [DbFunction("text_contains")]
-    public static bool TextContains(this DbFunctions _, string? field, string? value, TextSearchMode mode)
-        => ThrowNotTranslatable();
-
-    /// <summary>
     /// Tests whether any of two mapped text fields contains the provided search value.
     /// </summary>
     [DbFunction("text_contains_any")]
     public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2)
-        => ThrowNotTranslatable();
-
-    /// <summary>
-    /// Tests whether any of two mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, TextSearchMode mode)
         => ThrowNotTranslatable();
 
     /// <summary>
@@ -66,24 +48,10 @@ public static class PortableTextSearchDbFunctionsExtensions
         => ThrowNotTranslatable();
 
     /// <summary>
-    /// Tests whether any of three mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, TextSearchMode mode)
-        => ThrowNotTranslatable();
-
-    /// <summary>
     /// Tests whether any of four mapped text fields contains the provided search value.
     /// </summary>
     [DbFunction("text_contains_any")]
     public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4)
-        => ThrowNotTranslatable();
-
-    /// <summary>
-    /// Tests whether any of four mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, TextSearchMode mode)
         => ThrowNotTranslatable();
 
     /// <summary>
@@ -94,24 +62,10 @@ public static class PortableTextSearchDbFunctionsExtensions
         => ThrowNotTranslatable();
 
     /// <summary>
-    /// Tests whether any of five mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, TextSearchMode mode)
-        => ThrowNotTranslatable();
-
-    /// <summary>
     /// Tests whether any of six mapped text fields contains the provided search value.
     /// </summary>
     [DbFunction("text_contains_any")]
     public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6)
-        => ThrowNotTranslatable();
-
-    /// <summary>
-    /// Tests whether any of six mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, TextSearchMode mode)
         => ThrowNotTranslatable();
 
     /// <summary>
@@ -122,24 +76,10 @@ public static class PortableTextSearchDbFunctionsExtensions
         => ThrowNotTranslatable();
 
     /// <summary>
-    /// Tests whether any of seven mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, TextSearchMode mode)
-        => ThrowNotTranslatable();
-
-    /// <summary>
     /// Tests whether any of eight mapped text fields contains the provided search value.
     /// </summary>
     [DbFunction("text_contains_any")]
     public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8)
-        => ThrowNotTranslatable();
-
-    /// <summary>
-    /// Tests whether any of eight mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, TextSearchMode mode)
         => ThrowNotTranslatable();
 
     /// <summary>
@@ -150,24 +90,10 @@ public static class PortableTextSearchDbFunctionsExtensions
         => ThrowNotTranslatable();
 
     /// <summary>
-    /// Tests whether any of nine mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, TextSearchMode mode)
-        => ThrowNotTranslatable();
-
-    /// <summary>
     /// Tests whether any of ten mapped text fields contains the provided search value.
     /// </summary>
     [DbFunction("text_contains_any")]
     public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10)
-        => ThrowNotTranslatable();
-
-    /// <summary>
-    /// Tests whether any of ten mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, TextSearchMode mode)
         => ThrowNotTranslatable();
 
     /// <summary>
@@ -178,24 +104,10 @@ public static class PortableTextSearchDbFunctionsExtensions
         => ThrowNotTranslatable();
 
     /// <summary>
-    /// Tests whether any of eleven mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, TextSearchMode mode)
-        => ThrowNotTranslatable();
-
-    /// <summary>
     /// Tests whether any of twelve mapped text fields contains the provided search value.
     /// </summary>
     [DbFunction("text_contains_any")]
     public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12)
-        => ThrowNotTranslatable();
-
-    /// <summary>
-    /// Tests whether any of twelve mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, TextSearchMode mode)
         => ThrowNotTranslatable();
 
     /// <summary>
@@ -206,24 +118,10 @@ public static class PortableTextSearchDbFunctionsExtensions
         => ThrowNotTranslatable();
 
     /// <summary>
-    /// Tests whether any of thirteen mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, TextSearchMode mode)
-        => ThrowNotTranslatable();
-
-    /// <summary>
     /// Tests whether any of fourteen mapped text fields contains the provided search value.
     /// </summary>
     [DbFunction("text_contains_any")]
     public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14)
-        => ThrowNotTranslatable();
-
-    /// <summary>
-    /// Tests whether any of fourteen mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, TextSearchMode mode)
         => ThrowNotTranslatable();
 
     /// <summary>
@@ -234,24 +132,10 @@ public static class PortableTextSearchDbFunctionsExtensions
         => ThrowNotTranslatable();
 
     /// <summary>
-    /// Tests whether any of fifteen mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, TextSearchMode mode)
-        => ThrowNotTranslatable();
-
-    /// <summary>
     /// Tests whether any of sixteen mapped text fields contains the provided search value.
     /// </summary>
     [DbFunction("text_contains_any")]
     public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16)
-        => ThrowNotTranslatable();
-
-    /// <summary>
-    /// Tests whether any of sixteen mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, TextSearchMode mode)
         => ThrowNotTranslatable();
 
     /// <summary>
@@ -262,24 +146,10 @@ public static class PortableTextSearchDbFunctionsExtensions
         => ThrowNotTranslatable();
 
     /// <summary>
-    /// Tests whether any of seventeen mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, TextSearchMode mode)
-        => ThrowNotTranslatable();
-
-    /// <summary>
     /// Tests whether any of eighteen mapped text fields contains the provided search value.
     /// </summary>
     [DbFunction("text_contains_any")]
     public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18)
-        => ThrowNotTranslatable();
-
-    /// <summary>
-    /// Tests whether any of eighteen mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, TextSearchMode mode)
         => ThrowNotTranslatable();
 
     /// <summary>
@@ -290,24 +160,10 @@ public static class PortableTextSearchDbFunctionsExtensions
         => ThrowNotTranslatable();
 
     /// <summary>
-    /// Tests whether any of nineteen mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, TextSearchMode mode)
-        => ThrowNotTranslatable();
-
-    /// <summary>
     /// Tests whether any of twenty mapped text fields contains the provided search value.
     /// </summary>
     [DbFunction("text_contains_any")]
     public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, string? field20)
-        => ThrowNotTranslatable();
-
-    /// <summary>
-    /// Tests whether any of twenty mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, string? field20, TextSearchMode mode)
         => ThrowNotTranslatable();
 
     /// <summary>
@@ -318,24 +174,10 @@ public static class PortableTextSearchDbFunctionsExtensions
         => ThrowNotTranslatable();
 
     /// <summary>
-    /// Tests whether any of twenty-one mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, string? field20, string? field21, TextSearchMode mode)
-        => ThrowNotTranslatable();
-
-    /// <summary>
     /// Tests whether any of twenty-two mapped text fields contains the provided search value.
     /// </summary>
     [DbFunction("text_contains_any")]
     public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, string? field20, string? field21, string? field22)
-        => ThrowNotTranslatable();
-
-    /// <summary>
-    /// Tests whether any of twenty-two mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, string? field20, string? field21, string? field22, TextSearchMode mode)
         => ThrowNotTranslatable();
 
     /// <summary>
@@ -346,24 +188,10 @@ public static class PortableTextSearchDbFunctionsExtensions
         => ThrowNotTranslatable();
 
     /// <summary>
-    /// Tests whether any of twenty-three mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, string? field20, string? field21, string? field22, string? field23, TextSearchMode mode)
-        => ThrowNotTranslatable();
-
-    /// <summary>
     /// Tests whether any of twenty-four mapped text fields contains the provided search value.
     /// </summary>
     [DbFunction("text_contains_any")]
     public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, string? field20, string? field21, string? field22, string? field23, string? field24)
-        => ThrowNotTranslatable();
-
-    /// <summary>
-    /// Tests whether any of twenty-four mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, string? field20, string? field21, string? field22, string? field23, string? field24, TextSearchMode mode)
         => ThrowNotTranslatable();
 
     /// <summary>
@@ -374,24 +202,10 @@ public static class PortableTextSearchDbFunctionsExtensions
         => ThrowNotTranslatable();
 
     /// <summary>
-    /// Tests whether any of twenty-five mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, string? field20, string? field21, string? field22, string? field23, string? field24, string? field25, TextSearchMode mode)
-        => ThrowNotTranslatable();
-
-    /// <summary>
     /// Tests whether any of twenty-six mapped text fields contains the provided search value.
     /// </summary>
     [DbFunction("text_contains_any")]
     public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, string? field20, string? field21, string? field22, string? field23, string? field24, string? field25, string? field26)
-        => ThrowNotTranslatable();
-
-    /// <summary>
-    /// Tests whether any of twenty-six mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, string? field20, string? field21, string? field22, string? field23, string? field24, string? field25, string? field26, TextSearchMode mode)
         => ThrowNotTranslatable();
 
     /// <summary>
@@ -402,24 +216,10 @@ public static class PortableTextSearchDbFunctionsExtensions
         => ThrowNotTranslatable();
 
     /// <summary>
-    /// Tests whether any of twenty-seven mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, string? field20, string? field21, string? field22, string? field23, string? field24, string? field25, string? field26, string? field27, TextSearchMode mode)
-        => ThrowNotTranslatable();
-
-    /// <summary>
     /// Tests whether any of twenty-eight mapped text fields contains the provided search value.
     /// </summary>
     [DbFunction("text_contains_any")]
     public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, string? field20, string? field21, string? field22, string? field23, string? field24, string? field25, string? field26, string? field27, string? field28)
-        => ThrowNotTranslatable();
-
-    /// <summary>
-    /// Tests whether any of twenty-eight mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, string? field20, string? field21, string? field22, string? field23, string? field24, string? field25, string? field26, string? field27, string? field28, TextSearchMode mode)
         => ThrowNotTranslatable();
 
     /// <summary>
@@ -430,24 +230,10 @@ public static class PortableTextSearchDbFunctionsExtensions
         => ThrowNotTranslatable();
 
     /// <summary>
-    /// Tests whether any of twenty-nine mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, string? field20, string? field21, string? field22, string? field23, string? field24, string? field25, string? field26, string? field27, string? field28, string? field29, TextSearchMode mode)
-        => ThrowNotTranslatable();
-
-    /// <summary>
     /// Tests whether any of thirty mapped text fields contains the provided search value.
     /// </summary>
     [DbFunction("text_contains_any")]
     public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, string? field20, string? field21, string? field22, string? field23, string? field24, string? field25, string? field26, string? field27, string? field28, string? field29, string? field30)
-        => ThrowNotTranslatable();
-
-    /// <summary>
-    /// Tests whether any of thirty mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, string? field20, string? field21, string? field22, string? field23, string? field24, string? field25, string? field26, string? field27, string? field28, string? field29, string? field30, TextSearchMode mode)
         => ThrowNotTranslatable();
 
     /// <summary>
@@ -458,23 +244,9 @@ public static class PortableTextSearchDbFunctionsExtensions
         => ThrowNotTranslatable();
 
     /// <summary>
-    /// Tests whether any of thirty-one mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, string? field20, string? field21, string? field22, string? field23, string? field24, string? field25, string? field26, string? field27, string? field28, string? field29, string? field30, string? field31, TextSearchMode mode)
-        => ThrowNotTranslatable();
-
-    /// <summary>
     /// Tests whether any of thirty-two mapped text fields contains the provided search value.
     /// </summary>
     [DbFunction("text_contains_any")]
     public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, string? field20, string? field21, string? field22, string? field23, string? field24, string? field25, string? field26, string? field27, string? field28, string? field29, string? field30, string? field31, string? field32)
-        => ThrowNotTranslatable();
-
-    /// <summary>
-    /// Tests whether any of thirty-two mapped text fields contains the provided search value using the specified parsing mode.
-    /// </summary>
-    [DbFunction("text_contains_any")]
-    public static bool TextContainsAny(this DbFunctions _, string? value, string? field1, string? field2, string? field3, string? field4, string? field5, string? field6, string? field7, string? field8, string? field9, string? field10, string? field11, string? field12, string? field13, string? field14, string? field15, string? field16, string? field17, string? field18, string? field19, string? field20, string? field21, string? field22, string? field23, string? field24, string? field25, string? field26, string? field27, string? field28, string? field29, string? field30, string? field31, string? field32, TextSearchMode mode)
         => ThrowNotTranslatable();
 }

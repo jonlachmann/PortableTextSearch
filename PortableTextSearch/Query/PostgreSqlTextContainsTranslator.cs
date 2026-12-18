@@ -1,64 +1,62 @@
 using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
 using Microsoft.EntityFrameworkCore.Storage;
-using PortableTextSearch;
 
 namespace PortableTextSearch.Query;
 
 internal static class PostgreSqlTextContainsTranslator
 {
+    /// <summary>Translate a search for the value as given, anywhere in the field and ignoring case: one ILIKE, its
+    /// wildcards and escape character in the value searched as themselves. An empty or null value matches nothing.</summary>
+    /// <remarks>The escape character is ! rather than a backslash, which Npgsql's reading of the SQL for its parameters
+    /// takes for an escape inside a literal.</remarks>
     public static SqlExpression? Translate(
         ISqlExpressionFactory sqlExpressionFactory,
         IRelationalTypeMappingSource typeMappingSource,
         SqlExpression field,
-        SqlExpression value,
-        SqlExpression mode)
+        SqlExpression value)
     {
-        if (mode is not SqlConstantExpression { Value: TextSearchMode textSearchMode })
+        var stringMapping = field.TypeMapping ?? value.TypeMapping ?? typeMappingSource.FindMapping(typeof(string))!;
+        if (value is SqlConstantExpression constant)
         {
-            return null;
+            var parsed = Internal.TextSearchPatternCompiler.Parse(constant.Value as string);
+            if (parsed.IsNull || parsed.IsEmpty)
+            {
+                return sqlExpressionFactory.Constant(false, typeMappingSource.FindMapping(typeof(bool))!);
+            }
+
+            return BuildILike(sqlExpressionFactory, typeMappingSource, field, sqlExpressionFactory.Constant(EscapeLike(parsed.Text), stringMapping));
         }
 
-        return value is SqlConstantExpression constant
-            ? BuildPredicate(sqlExpressionFactory, typeMappingSource, field, constant.Value as string, textSearchMode)
-            : BuildILike(sqlExpressionFactory, typeMappingSource, field, value);
+        // A parameter's value is known only as the query runs: it is escaped there, and an empty one, whose pattern would
+        // match every row, is ruled out beside it
+        var escaped = value;
+        foreach (var special in new[] { EscapeCharacter, "%", "_" })
+        {
+            escaped = sqlExpressionFactory.Function(
+                "replace",
+                [escaped, sqlExpressionFactory.Constant(special, stringMapping), sqlExpressionFactory.Constant(EscapeCharacter + special, stringMapping)],
+                nullable: true,
+                argumentsPropagateNullability: [true, false, false],
+                typeof(string),
+                stringMapping);
+        }
+
+        var like = BuildILike(sqlExpressionFactory, typeMappingSource, field, escaped);
+        return like == null
+            ? null
+            : sqlExpressionFactory.AndAlso(
+                sqlExpressionFactory.NotEqual(value, sqlExpressionFactory.Constant(string.Empty, stringMapping)),
+                like);
     }
 
-    public static SqlExpression? BuildPredicate(
-        ISqlExpressionFactory sqlExpressionFactory,
-        IRelationalTypeMappingSource typeMappingSource,
-        SqlExpression field,
-        string? value,
-        TextSearchMode mode)
-    {
-        var parsed = Internal.TextSearchPatternCompiler.Parse(value, mode);
-        var stringMapping = field.TypeMapping ?? typeMappingSource.FindMapping(typeof(string));
-        var boolMapping = typeMappingSource.FindMapping(typeof(bool))!;
+    private const string EscapeCharacter = "!";
 
-        if (parsed.IsEmpty)
-        {
-            return sqlExpressionFactory.Constant(false, boolMapping);
-        }
-
-        if (parsed.IsNull)
-        {
-            return BuildILike(
-                sqlExpressionFactory,
-                typeMappingSource,
-                field,
-                sqlExpressionFactory.Constant(null, typeof(string), stringMapping));
-        }
-
-        return parsed.Terms
-            .Select(term => BuildILike(
-                sqlExpressionFactory,
-                typeMappingSource,
-                field,
-                sqlExpressionFactory.Constant(term, stringMapping)))
-            .Aggregate((left, right) => mode == TextSearchMode.AllTerms
-                ? sqlExpressionFactory.AndAlso(left!, right!)
-                : sqlExpressionFactory.OrElse(left!, right!));
-    }
+    /// <summary>Escape what ILIKE reads as a wildcard or its escape character, so it is searched as itself.</summary>
+    private static string EscapeLike(string value)
+        => value.Replace(EscapeCharacter, EscapeCharacter + EscapeCharacter, StringComparison.Ordinal)
+            .Replace("%", EscapeCharacter + "%", StringComparison.Ordinal)
+            .Replace("_", EscapeCharacter + "_", StringComparison.Ordinal);
 
     private static SqlExpression? BuildILike(
         ISqlExpressionFactory sqlExpressionFactory,
@@ -89,6 +87,7 @@ internal static class PostgreSqlTextContainsTranslator
 
         return npgsqlSqlExpressionFactory.ILike(
             sqlExpressionFactory.ApplyTypeMapping(field, stringMapping),
-            pattern);
+            pattern,
+            sqlExpressionFactory.Constant(EscapeCharacter, stringMapping));
     }
 }

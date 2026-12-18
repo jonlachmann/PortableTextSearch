@@ -24,52 +24,46 @@ public sealed class PostgreSqlQueryTranslationTests
     }
 
     [Fact]
-    public void TextContains_defaults_to_any_terms()
+    public void TextContains_searches_the_value_as_given()
     {
         using var context = CreateContext();
+        var parameter = "alice bob";
 
-        var sql = context.MessageRecipients
+        var constantSql = context.MessageRecipients
             .Where(x => EF.Functions.TextContains(x.Email, "alice bob"))
             .ToQueryString();
-
-        sql.Should().Contain("ILIKE");
-        sql.Should().Contain(" OR ");
-    }
-
-    [Fact]
-    public void TextContains_supports_all_terms_mode()
-    {
-        using var context = CreateContext();
-
-        var sql = context.MessageRecipients
-            .Where(x => EF.Functions.TextContains(x.Email, "alice bob", TextSearchMode.AllTerms))
+        var parameterSql = context.MessageRecipients
+            .Where(x => EF.Functions.TextContains(x.Email, parameter))
             .ToQueryString();
 
-        sql.Should().Contain("ILIKE");
-        sql.Should().Contain(" AND ");
+        constantSql.Should().Contain("ILIKE").And.Contain("alice bob").And.NotContain(" OR ");
+        parameterSql.Should().Contain("ILIKE").And.Contain("alice bob").And.NotContain(" OR ");
     }
 
     [Fact]
-    public void TextContains_supports_phrase_mode()
+    public void TextContains_searches_wildcards_as_themselves()
     {
         using var context = CreateContext();
+        var parameter = "50%_off";
 
-        var sql = context.MessageRecipients
-            .Where(x => EF.Functions.TextContains(x.Email, "alice bob", TextSearchMode.Phrase))
+        var constantSql = context.MessageRecipients
+            .Where(x => EF.Functions.TextContains(x.Email, "50%_off"))
+            .ToQueryString();
+        var parameterSql = context.MessageRecipients
+            .Where(x => EF.Functions.TextContains(x.Email, parameter))
             .ToQueryString();
 
-        sql.Should().Contain("ILIKE");
-        sql.Should().Contain("alice bob");
-        sql.Should().NotContain(" OR ");
+        constantSql.Should().Contain("50!%!_off").And.Contain("ESCAPE '!'");
+        parameterSql.Should().Contain("replace(");
     }
 
     [Fact]
-    public void TextContains_whitespace_only_input_short_circuits()
+    public void TextContains_empty_input_short_circuits()
     {
         using var context = CreateContext();
 
         var sql = context.MessageRecipients
-            .Where(x => EF.Functions.TextContains(x.Email, "   "))
+            .Where(x => EF.Functions.TextContains(x.Email, ""))
             .ToQueryString();
 
         sql.Should().Contain("FALSE");
@@ -106,20 +100,6 @@ public sealed class PostgreSqlQueryTranslationTests
         sql.Should().Contain(" OR ");
         sql.Should().Contain("\"Email\"");
         sql.Should().Contain("\"Name\"");
-    }
-
-    [Fact]
-    public void TextContainsAny_supports_trailing_mode_argument()
-    {
-        using var context = CreateContext();
-
-        var sql = context.MessageRecipients
-            .Where(x => EF.Functions.TextContainsAny("alice bob", x.Email, x.Name, TextSearchMode.AllTerms))
-            .ToQueryString();
-
-        sql.Should().Contain("ILIKE");
-        sql.Should().Contain(" OR ");
-        sql.Should().Contain(" AND ");
     }
 
     [Fact]
@@ -200,7 +180,7 @@ public sealed class PostgreSqlQueryTranslationTests
     }
 
     [Fact]
-    public void TextContains_preserves_null_safe_sql_shape()
+    public void TextContains_null_input_matches_nothing()
     {
         using var context = CreateContext();
 
@@ -208,7 +188,7 @@ public sealed class PostgreSqlQueryTranslationTests
             .Where(x => EF.Functions.TextContains(x.Email, null))
             .ToQueryString();
 
-        sql.Should().Contain("ILIKE");
+        sql.Should().Contain("FALSE");
         sql.Should().NotContain("client");
     }
 

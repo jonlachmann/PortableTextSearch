@@ -160,35 +160,41 @@ public sealed class SqliteWorkflowIntegrationTests
 
         await using (var queryContext = new SqliteWorkflowContext(options))
         {
-            var anyTerms = await queryContext.Recipients
+            var asGiven = await queryContext.Recipients
                 .Where(x => EF.Functions.TextContains(x.Email, input))
                 .ToListAsync();
 
-            anyTerms.Should().ContainSingle().Which.Id.Should().Be(1);
+            asGiven.Should().ContainSingle().Which.Id.Should().Be(1);
 
-            var allTerms = await queryContext.Recipients
-                .Where(x => EF.Functions.TextContains(x.Email, input, TextSearchMode.AllTerms))
+            var wordsTheOtherWay = await queryContext.Recipients
+                .Where(x => EF.Functions.TextContains(x.Email, "query-1774300743237-8a756b7e draft"))
                 .ToListAsync();
 
-            allTerms.Should().ContainSingle().Which.Id.Should().Be(1);
+            wordsTheOtherWay.Should().BeEmpty();
 
-            var phrase = await queryContext.Recipients
-                .Where(x => EF.Functions.TextContains(x.Email, input, TextSearchMode.Phrase))
+            var bothWords = await queryContext.Recipients
+                .Where(x => EF.Functions.TextContains(x.Email, "query-1774300743237-8a756b7e") && EF.Functions.TextContains(x.Email, "draft"))
                 .ToListAsync();
 
-            phrase.Should().ContainSingle().Which.Id.Should().Be(1);
+            bothWords.Should().ContainSingle().Which.Id.Should().Be(1);
 
-            var quotedPhrase = await queryContext.Recipients
-                .Where(x => EF.Functions.TextContains(x.Name, quotedInput, TextSearchMode.Phrase))
+            var eitherWord = await queryContext.Recipients
+                .Where(x => EF.Functions.TextContains(x.Email, "missing") || EF.Functions.TextContains(x.Email, "draft"))
                 .ToListAsync();
 
-            quotedPhrase.Should().ContainSingle().Which.Id.Should().Be(1);
+            eitherWord.Should().ContainSingle().Which.Id.Should().Be(1);
 
-            var blank = await queryContext.Recipients
-                .Where(x => EF.Functions.TextContains(x.Email, "   "))
+            var quoted = await queryContext.Recipients
+                .Where(x => EF.Functions.TextContains(x.Name, quotedInput))
                 .ToListAsync();
 
-            blank.Should().BeEmpty();
+            quoted.Should().ContainSingle().Which.Id.Should().Be(1);
+
+            var empty = await queryContext.Recipients
+                .Where(x => EF.Functions.TextContains(x.Email, ""))
+                .ToListAsync();
+
+            empty.Should().BeEmpty();
         }
     }
 

@@ -80,18 +80,12 @@ internal static class SqliteTextContainsTranslator
         IRelationalTypeMappingSource typeMappingSource,
         SqlExpression field,
         SqlExpression value,
-        SqlExpression mode,
         IReadOnlyList<string>? allColumnNames = null)
     {
         if (field is not ColumnExpression fieldColumn)
         {
             throw new InvalidOperationException(
                 "SQLite text search requires a direct mapped string column access configured with HasTextSearch(...).");
-        }
-
-        if (mode is not SqlConstantExpression { Value: TextSearchMode textSearchMode })
-        {
-            throw new InvalidOperationException("SQLite text search mode must be a constant enum value.");
         }
 
         var searchInfo = ResolveFtsSearch(model, fieldColumn, allColumnNames);
@@ -173,7 +167,6 @@ internal static class SqliteTextContainsTranslator
         subquery.ApplyPredicate(new SqliteMatchExpression(
             subqueryFieldColumn.ApplyTypeMapping(stringTypeMapping!),
             sqlExpressionFactory.ApplyTypeMapping(value, stringTypeMapping),
-            textSearchMode,
             typeMappingSource.FindMapping(typeof(bool))!));
 #if !PORTABLETEXTSEARCH_EF8
         subquery.ApplyProjection();

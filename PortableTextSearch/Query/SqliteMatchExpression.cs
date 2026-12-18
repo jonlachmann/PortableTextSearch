@@ -11,22 +11,19 @@ internal sealed class SqliteMatchExpression : SqlExpression
 {
     private static readonly ConstructorInfo QuoteConstructor =
         typeof(SqliteMatchExpression).GetConstructor(
-            [typeof(SqlExpression), typeof(SqlExpression), typeof(TextSearchMode), typeof(RelationalTypeMapping)])
+            [typeof(SqlExpression), typeof(SqlExpression), typeof(RelationalTypeMapping)])
         ?? throw new InvalidOperationException("Unable to locate SqliteMatchExpression quoting constructor.");
 
-    public SqliteMatchExpression(SqlExpression match, SqlExpression pattern, TextSearchMode mode, RelationalTypeMapping typeMapping)
+    public SqliteMatchExpression(SqlExpression match, SqlExpression pattern, RelationalTypeMapping typeMapping)
         : base(typeof(bool), typeMapping)
     {
         Match = match;
         Pattern = pattern;
-        Mode = mode;
     }
 
     public SqlExpression Match { get; }
 
     public SqlExpression Pattern { get; }
-
-    public TextSearchMode Mode { get; }
 
     protected override Expression VisitChildren(ExpressionVisitor visitor)
     {
@@ -38,9 +35,20 @@ internal sealed class SqliteMatchExpression : SqlExpression
         var pattern = (SqlExpression)visitedPattern;
 
         return !ReferenceEquals(match, Match) || !ReferenceEquals(pattern, Pattern)
-            ? new SqliteMatchExpression(match, pattern, Mode, TypeMapping!)
+            ? new SqliteMatchExpression(match, pattern, TypeMapping!)
             : this;
     }
+
+    // Equal only with the same column and pattern: SqlExpression's own equality compares the type and type mapping alone,
+    // so EF would take two searches for different values as one, and an OR of them dropped all but the first
+    public override bool Equals(object? obj)
+        => obj is SqliteMatchExpression other
+           && base.Equals(other)
+           && Match.Equals(other.Match)
+           && Pattern.Equals(other.Pattern);
+
+    public override int GetHashCode()
+        => HashCode.Combine(base.GetHashCode(), Match, Pattern);
 
     protected override void Print(ExpressionPrinter expressionPrinter)
     {
@@ -55,7 +63,6 @@ internal sealed class SqliteMatchExpression : SqlExpression
             QuoteConstructor,
             Expression.Constant(Match, typeof(SqlExpression)),
             Expression.Constant(Pattern, typeof(SqlExpression)),
-            Expression.Constant(Mode),
             Expression.Constant(TypeMapping, typeof(RelationalTypeMapping)));
 #endif
 }

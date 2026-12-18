@@ -130,24 +130,25 @@ var recipients = await context.MessageRecipients
     .ToListAsync();
 ```
 
-An overload with a trailing `mode` lets you choose `AnyTerms` (default), `AllTerms`, or `Phrase` parsing:
+The value is searched for as given: one piece of text, found anywhere in the column, ignoring case. It is neither
+trimmed nor split into words, and nothing in it is search syntax: spaces, quotes, punctuation and `%` or `_` are all
+looked for as written. An empty or null value matches nothing. A constant and a parameter behave the same on both
+providers.
+
+A search for several words is several calls, joined as the caller wants them:
 
 ```csharp
-var recipients = await context.MessageRecipients
-    .Where(x => EF.Functions.TextContains(
-        x.Email,
-        "draft query-1774300743237-8a756b7e",
-        TextSearchMode.Phrase))
-    .ToListAsync();
+// The phrase
+.Where(x => EF.Functions.TextContains(x.Name, "john smith"))
+
+// Both words, anywhere
+.Where(x => EF.Functions.TextContains(x.Name, "john") && EF.Functions.TextContains(x.Name, "smith"))
+
+// Either word
+.Where(x => EF.Functions.TextContains(x.Name, "john") || EF.Functions.TextContains(x.Name, "smith"))
 ```
 
-Mode semantics are intentionally small and provider-neutral:
-
-- `AnyTerms`: trim, split on whitespace only, match if any term matches
-- `AllTerms`: trim, split on whitespace only, match only if every term matches
-- `Phrase`: trim and treat the full input as one phrase
-
-Punctuation is preserved inside tokens. The library does not expose backend-specific search syntax.
+Each call stays one index-backed predicate, so composing them keeps the indexes in use.
 
 For multi-field search, you can either compose ordinary LINQ:
 
@@ -164,18 +165,6 @@ Or use `TextContainsAny(...)` for 2-32 fields:
 ```csharp
 var recipients = await context.MessageRecipients
     .Where(x => EF.Functions.TextContainsAny("alice", x.Email, x.Name))
-    .ToListAsync();
-```
-
-There is also a trailing-`mode` overload for `TextContainsAny(...)`:
-
-```csharp
-var recipients = await context.MessageRecipients
-    .Where(x => EF.Functions.TextContainsAny(
-        "draft query-1774300743237-8a756b7e",
-        x.Email,
-        x.Name,
-        TextSearchMode.AllTerms))
     .ToListAsync();
 ```
 
@@ -198,15 +187,13 @@ var recipients = await context.MessageRecipients
 
 ### PostgreSQL
 
-`TextContains(field, value, mode)` keeps the current `ILIKE` style and applies the portable parsing semantics conservatively:
+`TextContains(field, value)` translates to one `ILIKE`, with `%`, `_` and the escape character `!` in the value
+escaped so they are searched as themselves; a parameter is escaped in SQL as the query runs, and an empty one is ruled
+out beside it:
 
 ```sql
-field ILIKE '%' || value || '%'
+field ILIKE format('%%%s%%', escaped value) ESCAPE '!'
 ```
-
-- `AnyTerms`: OR of substring predicates for each whitespace token
-- `AllTerms`: AND of substring predicates for each whitespace token
-- `Phrase`: one substring predicate using the trimmed full input
 
 This is intended to pair with `pg_trgm` GIN indexes.
 
@@ -236,16 +223,12 @@ These helpers emit SQL for:
 
 ### SQLite
 
-`TextContains(field, value, mode)` translates to an FTS5-backed `MATCH` query against a synchronized virtual table created by the SQLite migration helper.
+`TextContains(field, value)` translates to an FTS5-backed `MATCH` query against a synchronized virtual table created by the SQLite migration helper.
 The SQLite implementation supports single-column integer and Guid keys by storing the real entity key in an unindexed FTS column rather than relying on the FTS table's internal `rowid`.
 
-PortableTextSearch now compiles SQLite `MATCH` input itself instead of passing raw user text through to FTS5 query syntax:
-
-- `AnyTerms`: quote each whitespace-delimited token and join with `OR`
-- `AllTerms`: quote each whitespace-delimited token and join with `AND`
-- `Phrase`: quote the full trimmed input as one phrase
-
-This prevents plain user input such as `query-1774300743237-8a756b7e` from leaking into SQLite FTS parser syntax.
+PortableTextSearch compiles SQLite `MATCH` input itself instead of passing raw user text through to FTS5 query syntax:
+the whole value is quoted as one phrase, its quotes doubled, a parameter's when the query runs. This prevents plain user
+input such as `query-1774300743237-8a756b7e` from leaking into SQLite FTS parser syntax.
 
 Migration helpers:
 

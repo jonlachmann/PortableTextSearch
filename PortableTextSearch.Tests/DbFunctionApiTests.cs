@@ -16,24 +16,4 @@ public sealed class DbFunctionApiTests
             .Throw<InvalidOperationException>()
             .WithMessage("*only be used inside LINQ queries*");
     }
-
-    [Fact]
-    public void TextContains_supports_explicit_mode_argument()
-    {
-        var action = () => EF.Functions.TextContains("alice@example.com", "alice bob", TextSearchMode.AllTerms);
-
-        action.Should()
-            .Throw<InvalidOperationException>()
-            .WithMessage("*only be used inside LINQ queries*");
-    }
-
-    [Fact]
-    public void TextContainsAny_supports_trailing_mode_argument()
-    {
-        var action = () => EF.Functions.TextContainsAny("alice bob", "alice@example.com", "Alice", TextSearchMode.Phrase);
-
-        action.Should()
-            .Throw<InvalidOperationException>()
-            .WithMessage("*only be used inside LINQ queries*");
-    }
 }

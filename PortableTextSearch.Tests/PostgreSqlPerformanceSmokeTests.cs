@@ -119,13 +119,10 @@ public sealed class PostgreSqlPerformanceSmokeTests(ITestOutputHelper output)
             }
         }
 
+        // Whole names only: @term would otherwise also replace the start of @term0
         var executableSql = string.Join(Environment.NewLine, sqlLines);
-        foreach (var parameter in parameters)
-        {
-            executableSql = executableSql.Replace(parameter.Key, parameter.Value, StringComparison.Ordinal);
-        }
-
-        return executableSql;
+        return System.Text.RegularExpressions.Regex.Replace(executableSql, @"@\w+",
+            match => parameters.TryGetValue(match.Value, out var literal) ? literal : match.Value);
     }
 
     private static bool TryParseParameterDeclaration(string line, out string name, out string literalValue)

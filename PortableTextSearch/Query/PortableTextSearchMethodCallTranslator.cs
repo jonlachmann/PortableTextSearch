@@ -59,13 +59,12 @@ internal sealed class PortableTextSearchMethodCallTranslator : IMethodCallTransl
     {
         if (TextContainsMethods.Contains(method))
         {
-            if (arguments.Count is not (3 or 4))
+            if (arguments.Count != 3)
             {
                 return null;
             }
 
-            var singleMode = arguments.Count == 4 ? arguments[3] : GetDefaultModeExpression();
-            return TranslateSingle(arguments[1], arguments[2], singleMode);
+            return TranslateSingle(arguments[1], arguments[2]);
         }
 
         if (!TextContainsAnyMethods.Contains(method) || arguments.Count < 4)
@@ -74,10 +73,7 @@ internal sealed class PortableTextSearchMethodCallTranslator : IMethodCallTransl
         }
 
         var value = arguments[1];
-        var hasMode = method.GetParameters()[^1].ParameterType == typeof(TextSearchMode);
-        var anyMode = hasMode ? arguments[^1] : GetDefaultModeExpression();
-        var fieldCount = hasMode ? arguments.Count - 3 : arguments.Count - 2;
-        var fields = arguments.Skip(2).Take(fieldCount).ToArray();
+        var fields = arguments.Skip(2).ToArray();
 
         // Collect all column names so the SQLite translator can disambiguate
         // when multiple entities share the same column name.
@@ -88,22 +84,17 @@ internal sealed class PortableTextSearchMethodCallTranslator : IMethodCallTransl
             .ToArray();
 
         var fieldPredicates = fields
-            .Select(field => TranslateSingle(field, value, anyMode, allColumnNames))
+            .Select(field => TranslateSingle(field, value, allColumnNames))
             .ToArray();
 
         return fieldPredicates.Aggregate(_sqlExpressionFactory.OrElse);
     }
 
-    private SqlExpression TranslateSingle(
-        SqlExpression field, SqlExpression value, SqlExpression mode,
-        IReadOnlyList<string>? allColumnNames = null)
+    private SqlExpression TranslateSingle(SqlExpression field, SqlExpression value, IReadOnlyList<string>? allColumnNames = null)
         => _databaseProvider.Name switch
         {
-            ProviderNames.Npgsql => PostgreSqlTextContainsTranslator.Translate(_sqlExpressionFactory, _typeMappingSource, field, value, mode),
-            ProviderNames.Sqlite => SqliteTextContainsTranslator.Translate(_model, _sqlExpressionFactory, _typeMappingSource, field, value, mode, allColumnNames),
+            ProviderNames.Npgsql => PostgreSqlTextContainsTranslator.Translate(_sqlExpressionFactory, _typeMappingSource, field, value),
+            ProviderNames.Sqlite => SqliteTextContainsTranslator.Translate(_model, _sqlExpressionFactory, _typeMappingSource, field, value, allColumnNames),
             _ => null
         } ?? throw new InvalidOperationException("PortableTextSearch does not support the configured database provider.");
-
-    private SqlExpression GetDefaultModeExpression()
-        => _sqlExpressionFactory.Constant(TextSearchMode.AnyTerms);
 }
