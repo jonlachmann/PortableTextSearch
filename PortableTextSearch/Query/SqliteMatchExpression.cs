@@ -11,19 +11,23 @@ internal sealed class SqliteMatchExpression : SqlExpression
 {
     private static readonly ConstructorInfo QuoteConstructor =
         typeof(SqliteMatchExpression).GetConstructor(
-            [typeof(SqlExpression), typeof(SqlExpression), typeof(RelationalTypeMapping)])
+            [typeof(SqlExpression), typeof(SqlExpression), typeof(bool), typeof(RelationalTypeMapping)])
         ?? throw new InvalidOperationException("Unable to locate SqliteMatchExpression quoting constructor.");
 
-    public SqliteMatchExpression(SqlExpression match, SqlExpression pattern, RelationalTypeMapping typeMapping)
+    public SqliteMatchExpression(SqlExpression match, SqlExpression pattern, bool isLike, RelationalTypeMapping typeMapping)
         : base(typeof(bool), typeMapping)
     {
         Match = match;
         Pattern = pattern;
+        IsLike = isLike;
     }
 
     public SqlExpression Match { get; }
 
     public SqlExpression Pattern { get; }
+
+    /// <summary>Whether the pattern is a LIKE one, for a value shorter than the trigram index finds, rather than a phrase.</summary>
+    public bool IsLike { get; }
 
     protected override Expression VisitChildren(ExpressionVisitor visitor)
     {
@@ -35,7 +39,7 @@ internal sealed class SqliteMatchExpression : SqlExpression
         var pattern = (SqlExpression)visitedPattern;
 
         return !ReferenceEquals(match, Match) || !ReferenceEquals(pattern, Pattern)
-            ? new SqliteMatchExpression(match, pattern, TypeMapping!)
+            ? new SqliteMatchExpression(match, pattern, IsLike, TypeMapping!)
             : this;
     }
 
@@ -45,15 +49,16 @@ internal sealed class SqliteMatchExpression : SqlExpression
         => obj is SqliteMatchExpression other
            && base.Equals(other)
            && Match.Equals(other.Match)
-           && Pattern.Equals(other.Pattern);
+           && Pattern.Equals(other.Pattern)
+           && IsLike == other.IsLike;
 
     public override int GetHashCode()
-        => HashCode.Combine(base.GetHashCode(), Match, Pattern);
+        => HashCode.Combine(base.GetHashCode(), Match, Pattern, IsLike);
 
     protected override void Print(ExpressionPrinter expressionPrinter)
     {
         expressionPrinter.Visit(Match);
-        expressionPrinter.Append(" MATCH ");
+        expressionPrinter.Append(IsLike ? " LIKE " : " MATCH ");
         expressionPrinter.Visit(Pattern);
     }
 
@@ -63,6 +68,7 @@ internal sealed class SqliteMatchExpression : SqlExpression
             QuoteConstructor,
             Expression.Constant(Match, typeof(SqlExpression)),
             Expression.Constant(Pattern, typeof(SqlExpression)),
+            Expression.Constant(IsLike),
             Expression.Constant(TypeMapping, typeof(RelationalTypeMapping)));
 #endif
 }

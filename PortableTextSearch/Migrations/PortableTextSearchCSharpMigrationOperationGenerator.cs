@@ -10,12 +10,13 @@ internal sealed class PortableTextSearchCSharpMigrationOperationGenerator(
     CSharpMigrationOperationGeneratorDependencies dependencies)
     : CSharpMigrationOperationGenerator(dependencies)
 {
+    // Each call is written without its semicolon, which EF's migration generator adds after every operation
     protected override void Generate(MigrationOperation operation, IndentedStringBuilder builder)
     {
         switch (operation)
         {
             case EnsurePostgresTrigramExtensionOperation:
-                builder.AppendLine(".EnsurePostgresTrigramExtension();");
+                builder.Append(".EnsurePostgresTrigramExtension()");
                 return;
             case CreatePostgresTextSearchIndexOperation createPostgres:
                 GenerateCreatePostgresTextSearchIndex(createPostgres, builder);
@@ -53,7 +54,7 @@ internal sealed class PortableTextSearchCSharpMigrationOperationGenerator(
             builder.Append($", indexName: {Dependencies.CSharpHelper.Literal(operation.IndexName)}");
         }
 
-        builder.AppendLine(");");
+        builder.Append(")");
     }
 
     private void GenerateDropPostgresTextSearchIndex(
@@ -69,7 +70,7 @@ internal sealed class PortableTextSearchCSharpMigrationOperationGenerator(
             builder.Append($", schema: {Dependencies.CSharpHelper.Literal(operation.Schema)}");
         }
 
-        builder.AppendLine(");");
+        builder.Append(")");
     }
 
     private void GenerateCreateSqliteTextSearchIndex(
@@ -85,8 +86,7 @@ internal sealed class PortableTextSearchCSharpMigrationOperationGenerator(
             builder.Append($", virtualTableName: {Dependencies.CSharpHelper.Literal(operation.VirtualTableName)}");
         }
 
-        builder.Append($", contentRowIdColumn: {Dependencies.CSharpHelper.Literal(operation.ContentKeyColumn)})")
-            .AppendLine(";");
+        builder.Append($", contentRowIdColumn: {Dependencies.CSharpHelper.Literal(operation.ContentKeyColumn)})");
     }
 
     private void GenerateDropSqliteTextSearchIndex(
@@ -102,8 +102,7 @@ internal sealed class PortableTextSearchCSharpMigrationOperationGenerator(
             builder.Append($", virtualTableName: {Dependencies.CSharpHelper.Literal(operation.VirtualTableName)}");
         }
 
-        builder.Append($", contentRowIdColumn: {Dependencies.CSharpHelper.Literal(operation.ContentKeyColumn)})")
-            .AppendLine(";");
+        builder.Append($", contentRowIdColumn: {Dependencies.CSharpHelper.Literal(operation.ContentKeyColumn)})");
     }
 
     private string BuildStringArrayLiteral(IReadOnlyList<string> values)

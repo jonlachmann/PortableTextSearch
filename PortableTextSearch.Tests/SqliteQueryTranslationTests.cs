@@ -23,6 +23,34 @@ public sealed class SqliteQueryTranslationTests
         sql.Should().Contain("\"Email\" MATCH '\"alice\"'");
     }
 
+    /// A value shorter than a trigram, which SQLite's trigram index finds nothing for, is a LIKE on the table, its wildcards
+    /// escaped; a constant compiled once, as a query of constants is cached processed.
+    [Fact]
+    public void A_value_shorter_than_a_trigram_is_a_like_with_its_wildcards_escaped()
+    {
+        using var context = CreateContext();
+
+        var sql = context.MessageRecipients
+            .Where(x => EF.Functions.TextContains(x.Email, "%_"))
+            .ToQueryString();
+
+        sql.Should().Contain("\"Email\" LIKE '%!%!_%' ESCAPE '!'");
+        sql.Should().NotContain("MATCH");
+    }
+
+    [Fact]
+    public void A_parameter_shorter_than_a_trigram_is_a_like_and_a_longer_one_a_phrase()
+    {
+        using var context = CreateContext();
+        var shortValue = "ab";
+        var longValue = "abc";
+
+        context.MessageRecipients.Where(x => EF.Functions.TextContains(x.Email, shortValue)).ToQueryString()
+            .Should().Contain("\"Email\" LIKE '%ab%' ESCAPE '!'");
+        context.MessageRecipients.Where(x => EF.Functions.TextContains(x.Email, longValue)).ToQueryString()
+            .Should().Contain("\"Email\" MATCH '\"abc\"'");
+    }
+
     [Fact]
     public void TextContains_can_be_composed_with_and_or_logic()
     {

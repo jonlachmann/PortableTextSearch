@@ -7,7 +7,7 @@ The repository now ships separate package lines for EF Core 8, 9, and 10. The pu
 It is designed to keep the application-facing LINQ the same while letting each provider translate to an efficient provider-specific strategy:
 
 - PostgreSQL: `ILIKE` with `pg_trgm` indexes
-- SQLite: FTS5 `MATCH` queries against a synchronized virtual table
+- SQLite: FTS5 `MATCH` queries against a synchronized virtual table built with the trigram tokenizer
 
 ## Install and register
 
@@ -224,11 +224,21 @@ These helpers emit SQL for:
 ### SQLite
 
 `TextContains(field, value)` translates to an FTS5-backed `MATCH` query against a synchronized virtual table created by the SQLite migration helper.
+The table uses FTS5's `trigram` tokenizer (SQLite 3.34 or later), so a value is found anywhere in a column, within words, ignoring case,
+as on PostgreSQL: `invoice` finds `Invoices for March`, and `exam` finds `bob@example.com`.
 The SQLite implementation supports single-column integer and Guid keys by storing the real entity key in an unindexed FTS column rather than relying on the FTS table's internal `rowid`.
 
 PortableTextSearch compiles SQLite `MATCH` input itself instead of passing raw user text through to FTS5 query syntax:
-the whole value is quoted as one phrase, its quotes doubled, a parameter's when the query runs. This prevents plain user
-input such as `query-1774300743237-8a756b7e` from leaking into SQLite FTS parser syntax.
+the whole value is quoted as one phrase, its quotes doubled; a constant when the query is translated, a parameter's when
+the query runs. This prevents plain user input such as `query-1774300743237-8a756b7e` from leaking into SQLite FTS parser syntax.
+
+A trigram index finds nothing for a value shorter than three characters, so such a value becomes a `LIKE` on the virtual
+table instead, its `%` and `_` escaped, which SQLite answers by reading every row. Its case is ignored for ASCII letters
+only, as SQLite's `LIKE` does.
+
+Tables built by an earlier version used SQLite's default `unicode61` tokenizer, which finds whole words only. The model
+now records the tokenizer (`PortableTextSearch:SqliteTokenizer`), so the next `dotnet ef migrations add` drops and
+rebuilds those tables, refilling them from their base tables.
 
 Migration helpers:
 

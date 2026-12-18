@@ -108,7 +108,7 @@ internal sealed class SqliteTextSearchMigrationDefinition
     {
         var columnList = string.Join(", ", Columns.Select(SqlIdentifier.Quote).Prepend($"{SqlIdentifier.Quote(EntityKeyColumnName)} UNINDEXED"));
         return
-            $"CREATE VIRTUAL TABLE {SqlIdentifier.Quote(VirtualTableName)} USING fts5({columnList});";
+            $"CREATE VIRTUAL TABLE {SqlIdentifier.Quote(VirtualTableName)} USING fts5({columnList}, tokenize='{Configuration.TextSearchMetadataExtensions.SqliteTokenizer}');";
     }
 
     private string BuildSeedExistingRowsSql()

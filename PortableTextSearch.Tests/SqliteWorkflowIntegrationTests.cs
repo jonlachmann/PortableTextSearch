@@ -198,6 +198,55 @@ public sealed class SqliteWorkflowIntegrationTests
         }
     }
 
+    /// A value is found within words, as on PostgreSQL, through SQLite's trigram index; one shorter than a trigram, which
+    /// the index can't find, by reading every row; case aside beyond ASCII where the index answers, and a constant the same
+    /// on every run of a cached query.
+    [Fact]
+    public async Task Values_are_found_within_words_short_ones_too_in_any_case()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteWorkflowContext>()
+            .UseSqlite(connection, sqlite => sqlite.MigrationsAssembly(typeof(SqliteWorkflowContext).Assembly.FullName))
+            .UsePortableTextSearch()
+            .Options;
+
+        await using (var setupContext = new SqliteWorkflowContext(options))
+        {
+            await setupContext.Database.MigrateAsync();
+            setupContext.Recipients.AddRange(
+                new WorkflowRecipient { Id = 1, MessageId = "m-1", Type = 1, Email = "bob@example.com", Name = "Invoices for March" },
+                new WorkflowRecipient { Id = 2, MessageId = "m-2", Type = 1, Email = "carol@test.org", Name = "ÅRSREDOVISNING 50% klar" },
+                new WorkflowRecipient { Id = 3, MessageId = "m-3", Type = 1, Email = "x@y.z", Name = "ab" });
+            await setupContext.SaveChangesAsync();
+        }
+
+        await using var queryContext = new SqliteWorkflowContext(options);
+        async Task<int[]> FoundAsync(string value) => [.. (await queryContext.Recipients
+            .Where(x => EF.Functions.TextContains(x.Name, value) || EF.Functions.TextContains(x.Email, value))
+            .Select(x => x.Id).ToListAsync()).Order()];
+
+        (await FoundAsync("invoice")).Should().Equal(1);
+        (await FoundAsync("exam")).Should().Equal(1);
+        (await FoundAsync("for mar")).Should().Equal(1);
+        (await FoundAsync("årsredo")).Should().Equal(2);
+        (await FoundAsync("ab")).Should().Equal(3);
+        (await FoundAsync("o")).Should().Equal(1, 2);
+        (await FoundAsync("0%")).Should().Equal(2);
+        (await FoundAsync("%")).Should().Equal(2);
+        (await FoundAsync("_")).Should().BeEmpty();
+        (await FoundAsync("missing")).Should().BeEmpty();
+
+        for (var run = 0; run < 2; run++)
+        {
+            (await queryContext.Recipients.Where(x => EF.Functions.TextContains(x.Name, "invoice")).Select(x => x.Id).ToListAsync())
+                .Should().Equal(1);
+            (await queryContext.Recipients.Where(x => EF.Functions.TextContains(x.Name, "ab")).Select(x => x.Id).ToListAsync())
+                .Should().Equal(3);
+        }
+    }
+
     [Fact]
     public async Task Migration_and_query_workflow_supports_guid_primary_keys()
     {

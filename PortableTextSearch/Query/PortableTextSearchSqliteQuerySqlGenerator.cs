@@ -24,8 +24,13 @@ internal sealed class PortableTextSearchSqliteQuerySqlGenerator(
         }
 
         Visit(matchExpression.Match);
-        Sql.Append(" MATCH ");
+        Sql.Append(matchExpression.IsLike ? " LIKE " : " MATCH ");
         Visit(matchExpression.Pattern);
+        if (matchExpression.IsLike)
+        {
+            Sql.Append($" ESCAPE '{Internal.TextSearchPatternCompiler.LikeEscape}'");
+        }
+
         return matchExpression;
     }
 }

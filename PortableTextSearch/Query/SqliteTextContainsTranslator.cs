@@ -88,6 +88,22 @@ internal static class SqliteTextContainsTranslator
                 "SQLite text search requires a direct mapped string column access configured with HasTextSearch(...).");
         }
 
+        // A constant is compiled here, once: a query of constants is cached as processed, and compiling its pattern again
+        // on each run would quote it again. A parameter is compiled as it runs, its value known then
+        var isLike = false;
+        if (value is SqlConstantExpression constant)
+        {
+            var parsed = TextSearchPatternCompiler.Parse(constant.Value as string);
+            if (parsed.IsNull || parsed.IsEmpty)
+            {
+                return sqlExpressionFactory.Constant(false);
+            }
+
+            var compiled = TextSearchPatternCompiler.CompileSqlite(parsed.Text);
+            value = sqlExpressionFactory.Constant(compiled.Text);
+            isLike = compiled.IsLike;
+        }
+
         var searchInfo = ResolveFtsSearch(model, fieldColumn, allColumnNames);
         var ftsAlias = GetFtsAlias(searchInfo, fieldColumn);
         var keyTypeMapping = typeMappingSource.FindMapping(searchInfo.KeyProperty)!;
@@ -167,9 +183,12 @@ internal static class SqliteTextContainsTranslator
         subquery.ApplyPredicate(new SqliteMatchExpression(
             subqueryFieldColumn.ApplyTypeMapping(stringTypeMapping!),
             sqlExpressionFactory.ApplyTypeMapping(value, stringTypeMapping),
+            isLike,
             typeMappingSource.FindMapping(typeof(bool))!));
-#if !PORTABLETEXTSEARCH_EF8
+        // Finished, so it can't be changed in place: the query it is part of is cached, and the processor that compiles a
+        // parameter's pattern on each run would otherwise leave the first run's pattern in it
         subquery.ApplyProjection();
+#if !PORTABLETEXTSEARCH_EF8
         IsMutableProperty.SetValue(subquery, false);
 #endif
 

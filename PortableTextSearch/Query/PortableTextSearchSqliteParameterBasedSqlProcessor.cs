@@ -95,7 +95,7 @@ internal sealed class PortableTextSearchSqliteParameterBasedSqlProcessor(
             var pattern = Visit(matchExpression.Pattern, allowOptimizedExpansion, out var patternNullable);
 
             nullable = matchNullable || patternNullable;
-            return new SqliteMatchExpression(match, pattern, matchExpression.TypeMapping!);
+            return new SqliteMatchExpression(match, pattern, matchExpression.IsLike, matchExpression.TypeMapping!);
         }
     }
 
@@ -131,7 +131,7 @@ internal sealed class PortableTextSearchSqliteParameterBasedSqlProcessor(
             var parsed = ResolvePattern(matchExpression.Pattern);
             if (!parsed.IsResolved)
             {
-                return new SqliteMatchExpression(rewrittenMatch, matchExpression.Pattern, matchExpression.TypeMapping!);
+                return new SqliteMatchExpression(rewrittenMatch, matchExpression.Pattern, matchExpression.IsLike, matchExpression.TypeMapping!);
             }
 
             if (parsed.IsEmpty)
@@ -139,36 +139,29 @@ internal sealed class PortableTextSearchSqliteParameterBasedSqlProcessor(
                 return CreateConstant(false, matchExpression.TypeMapping);
             }
 
-            var rewrittenPattern = CreateConstant(parsed.CompiledValue, matchExpression.Pattern.TypeMapping);
+            var rewrittenPattern = CreateConstant(parsed.Compiled.Text, matchExpression.Pattern.TypeMapping);
 
-            return new SqliteMatchExpression(rewrittenMatch, rewrittenPattern, matchExpression.TypeMapping!);
+            return new SqliteMatchExpression(rewrittenMatch, rewrittenPattern, parsed.Compiled.IsLike, matchExpression.TypeMapping!);
         }
 
+        // Only a parameter: a constant was compiled when the query was translated
         private CompiledPattern ResolvePattern(SqlExpression pattern)
-            => pattern switch
-            {
-                SqlConstantExpression constant => CreateCompiledPattern((string?)constant.Value, usedParameterValue: false),
-                SqlParameterExpression parameter when TryGetParameterValue(parameter.Name, out var value) => CreateCompiledPattern(value as string, usedParameterValue: true),
-                _ => CompiledPattern.Unresolved
-            };
+            => pattern is SqlParameterExpression parameter && TryGetParameterValue(parameter.Name, out var value)
+                ? CreateCompiledPattern(value as string)
+                : CompiledPattern.Unresolved;
 
-        private CompiledPattern CreateCompiledPattern(string? value, bool usedParameterValue)
+        private CompiledPattern CreateCompiledPattern(string? value)
         {
-            if (usedParameterValue)
-            {
-                UsedParameterValues = true;
-            }
-
+            UsedParameterValues = true;
             var parsed = Internal.TextSearchPatternCompiler.Parse(value);
-            return new CompiledPattern(
-                true,
-                parsed.IsEmpty,
-                parsed.IsEmpty ? null : Internal.TextSearchPatternCompiler.CompileSqliteMatch(value));
+            return parsed.IsNull || parsed.IsEmpty
+                ? new CompiledPattern(true, true, default)
+                : new CompiledPattern(true, false, Internal.TextSearchPatternCompiler.CompileSqlite(parsed.Text));
         }
 
-        private readonly record struct CompiledPattern(bool IsResolved, bool IsEmpty, string? CompiledValue)
+        private readonly record struct CompiledPattern(bool IsResolved, bool IsEmpty, Internal.TextSearchPatternCompiler.SqlitePattern Compiled)
         {
-            public static CompiledPattern Unresolved { get; } = new(false, false, null);
+            public static CompiledPattern Unresolved { get; } = new(false, false, default);
         }
 
         private static SqlConstantExpression CreateConstant(object? value, RelationalTypeMapping? typeMapping)

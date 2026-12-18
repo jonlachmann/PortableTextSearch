@@ -10,7 +10,8 @@ internal sealed record TextSearchTableConfiguration(
     string Table,
     string? Schema,
     IReadOnlyList<string> SearchColumns,
-    string? KeyColumnName)
+    string? KeyColumnName,
+    string? SqliteTokenizer)
 {
     public TextSearchTableConfiguration Merge(IReadOnlyList<string> additionalColumns)
         => this with
@@ -26,6 +27,7 @@ internal sealed record TextSearchTableConfiguration(
         => string.Equals(Table, other.Table, StringComparison.Ordinal)
            && string.Equals(Schema, other.Schema, StringComparison.Ordinal)
            && string.Equals(KeyColumnName, other.KeyColumnName, StringComparison.Ordinal)
+           && string.Equals(SqliteTokenizer, other.SqliteTokenizer, StringComparison.Ordinal)
            && SearchColumns.SequenceEqual(other.SearchColumns, StringComparer.Ordinal);
 }
 
@@ -86,7 +88,8 @@ internal static class TextSearchConfigurationResolver
                 tableName,
                 schema,
                 searchColumns,
-                GetKeyColumnName(entityType, storeObject, providerName));
+                GetKeyColumnName(entityType, storeObject, providerName),
+                providerName == ProviderNames.Sqlite ? entityType.GetSqliteTokenizer() : null);
         }
 
         return configurations;

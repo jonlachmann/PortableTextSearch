@@ -48,6 +48,31 @@ public sealed class MigrationAutomationTests
         dropOperation.ContentKeyColumn.Should().Be("Id");
     }
 
+    /// A model from before the tokenizer was recorded, whose tables were built with SQLite's default tokenizer, gives a
+    /// migration that builds them again with trigrams.
+    [Fact]
+    public void Sqlite_model_diff_rebuilds_tables_built_before_the_tokenizer_was_recorded()
+    {
+        using var sourceContext = CreateSqliteContext<SqliteWithUnrecordedTokenizerContext>();
+        using var targetContext = CreateSqliteContext<SqliteWithTextSearchContext>();
+
+        var operations = GetOperations(targetContext, sourceContext, targetContext);
+
+        operations.OfType<DropSqliteTextSearchIndexOperation>().Single().Table.Should().Be("MessageRecipients");
+        operations.OfType<CreateSqliteTextSearchIndexOperation>().Single().Table.Should().Be("MessageRecipients");
+        operations.ToList().FindIndex(operation => operation is DropSqliteTextSearchIndexOperation)
+            .Should().BeLessThan(operations.ToList().FindIndex(operation => operation is CreateSqliteTextSearchIndexOperation));
+    }
+
+    [Fact]
+    public void Sqlite_model_diff_leaves_tables_built_with_trigrams_alone()
+    {
+        using var sourceContext = CreateSqliteContext<SqliteWithTextSearchContext>();
+        using var targetContext = CreateSqliteContext<SqliteWithTextSearchContext>();
+
+        GetOperations(targetContext, sourceContext, targetContext).Should().BeEmpty();
+    }
+
     [Fact]
     public void Postgres_model_diff_creates_text_search_sql_operations_from_HasTextSearch()
     {
@@ -98,7 +123,9 @@ public sealed class MigrationAutomationTests
         var scaffoldedMigration = scaffolder.ScaffoldMigration("AddPortableTextSearch", "PortableTextSearch.Tests", subNamespace: null, language: "C#");
 
         scaffoldedMigration.MigrationCode.Should().Contain("migrationBuilder.CreateSqliteTextSearchIndex(");
+        scaffoldedMigration.MigrationCode.Should().NotMatchRegex(@"\)\s*;\s*;");
         scaffoldedMigration.SnapshotCode.Should().Contain("PortableTextSearch:SearchableProperties");
+        scaffoldedMigration.SnapshotCode.Should().Contain("PortableTextSearch:SqliteTokenizer");
         scaffoldedMigration.SnapshotCode.Should().Contain("Email");
         scaffoldedMigration.SnapshotCode.Should().Contain("Name");
     }
@@ -293,6 +320,25 @@ public sealed class MigrationAutomationTests
                 builder.Property(x => x.MessageId).HasMaxLength(128).IsRequired();
                 builder.Property(x => x.Email).HasMaxLength(256);
                 builder.Property(x => x.Name).HasMaxLength(256);
+            });
+        }
+    }
+
+    /// The model as an earlier version recorded it: the searched properties, without the tokenizer.
+    private sealed class SqliteWithUnrecordedTokenizerContext(DbContextOptions<SqliteWithUnrecordedTokenizerContext> options) : DbContext(options)
+    {
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<MessageRecipient>(builder =>
+            {
+                builder.ToTable("MessageRecipients");
+                builder.HasKey(x => x.Id);
+                builder.Property(x => x.MessageId).HasMaxLength(128).IsRequired();
+                builder.Property(x => x.Email).HasMaxLength(256);
+                builder.Property(x => x.Name).HasMaxLength(256);
+                builder.HasTextSearch(x => x.Email)
+                    .HasTextSearch(x => x.Name);
+                builder.Metadata.RemoveAnnotation("PortableTextSearch:SqliteTokenizer");
             });
         }
     }

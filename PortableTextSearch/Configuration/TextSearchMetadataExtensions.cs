@@ -11,8 +11,18 @@ internal static class TextSearchMetadataExtensions
             ? Deserialize(serialized)
             : [];
 
+    /// <summary>The tokenizer SQLite's text search tables are built with: trigrams, so a value is found within another.</summary>
+    public const string SqliteTokenizer = "trigram";
+
+    /// <summary>The tokenizer SQLite tables built before the tokenizer was recorded have: SQLite's default.</summary>
+    public const string UnrecordedSqliteTokenizer = "unicode61";
+
+    public static string GetSqliteTokenizer(this IReadOnlyEntityType entityType)
+        => entityType.FindAnnotation(TextSearchAnnotationNames.SqliteTokenizer)?.Value as string ?? UnrecordedSqliteTokenizer;
+
     public static void AddTextSearchProperty(this IMutableEntityType entityType, string propertyName)
     {
+        entityType.SetAnnotation(TextSearchAnnotationNames.SqliteTokenizer, SqliteTokenizer);
         var existing = entityType.GetTextSearchProperties();
         if (existing.Contains(propertyName, StringComparer.Ordinal))
         {

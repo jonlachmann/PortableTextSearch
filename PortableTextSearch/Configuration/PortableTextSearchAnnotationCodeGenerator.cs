@@ -13,19 +13,17 @@ internal sealed class PortableTextSearchAnnotationCodeGenerator(AnnotationCodeGe
     {
         var fragments = new List<MethodCallCodeFragment>(base.GenerateFluentApiCalls(entityType, annotations));
 
-        if (!annotations.TryGetValue(TextSearchAnnotationNames.SearchableProperties, out var annotation))
+        foreach (var name in new[] { TextSearchAnnotationNames.SearchableProperties, TextSearchAnnotationNames.SqliteTokenizer })
         {
-            return fragments;
-        }
+            if (!annotations.Remove(name, out var annotation))
+            {
+                continue;
+            }
 
-        annotations.Remove(TextSearchAnnotationNames.SearchableProperties);
-
-        if (annotation.Value is string serializedProperties && !string.IsNullOrWhiteSpace(serializedProperties))
-        {
-            fragments.Add(new MethodCallCodeFragment(
-                "HasAnnotation",
-                TextSearchAnnotationNames.SearchableProperties,
-                serializedProperties));
+            if (annotation.Value is string value && !string.IsNullOrWhiteSpace(value))
+            {
+                fragments.Add(new MethodCallCodeFragment("HasAnnotation", name, value));
+            }
         }
 
         return fragments;
